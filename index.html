@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trabalho de Equações 1º e 2º Grau</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        /* Estrutura de preenchimento inteligente para evitar sobreposição */
+        html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            background-color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .btn-3d {
+            transition: all 0.1s;
+            border-bottom: 4px solid rgba(0,0,0,0.2);
+        }
+        .btn-3d:active { transform: translateY(2px); border-bottom-width: 1px; }
+
+        /* Stage da Balança: ocupa 100% do espaço livre entre o card e o footer */
+        .balance-stage {
+            flex: 1 1 auto;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .pan-plate {
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 0 0 15px 15px;
+            min-height: 50px;
+            width: 100%;
+            position: relative;
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.05);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 4px;
+            gap: 3px;
+            flex-wrap: wrap;
+        }
+
+        .equation-float {
+            position: absolute;
+            top: -40px;
+            width: 100%;
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: #6366f1;
+        }
+
+        .weight-block {
+            border-bottom: 2px solid rgba(0,0,0,0.1);
+            transition: all 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            color: white;
+            border-radius: 4px;
+        }
+
+        .level-active {
+            background-color: #4f46e5 !important;
+            color: white !important;
+            border-bottom-color: #3730a3 !important;
+        }
+
+        .frac-view {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            font-size: 0.7em;
+            line-height: 1;
+        }
+        .frac-bar { width: 110%; border-top: 2px solid currentColor; margin: 1px 0; }
+
+        @media (min-width: 768px) {
+            .pan-plate { min-height: 80px; padding: 10px; gap: 6px; }
+            .equation-float { top: -60px; font-size: 1.1rem; }
+            .weight-block { border-radius: 8px; border-bottom-width: 3px; }
+        }
+
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+    </style>
+</head>
+<body class="p-2 md:p-4">
+
+    <!-- 1. HEADER (TOPO) -->
+    <header class="w-full max-w-5xl mx-auto flex flex-col gap-2 items-center justify-between mb-2 shrink-0 sm:flex-row">
+        <div class="font-black text-indigo-700 text-lg md:text-2xl tracking-tighter uppercase italic leading-none text-center">
+            Trabalho de <span class="text-slate-400">Equações</span>
+        </div>
+        
+        <div class="flex gap-1 bg-slate-200 p-1 rounded-xl border border-slate-300 shadow-inner">
+            <button onclick="setLevel(1)" id="btn-1" class="px-3 md:px-4 py-1.5 rounded-lg font-bold text-[10px] md:text-xs btn-3d bg-white">BÁSICO</button>
+            <button onclick="setLevel(2)" id="btn-2" class="px-3 md:px-4 py-1.5 rounded-lg font-bold text-[10px] md:text-xs btn-3d bg-white">MÉDIO</button>
+            <button onclick="setLevel(3)" id="btn-3" class="px-3 md:px-4 py-1.5 rounded-lg font-bold text-[10px] md:text-xs btn-3d bg-white">AVANÇADO</button>
+        </div>
+    </header>
+
+    <!-- 2. CARD DA EQUAÇÃO -->
+    <div class="w-full max-w-md mx-auto shrink-0 mb-1">
+        <div class="bg-white border-2 md:border-4 border-indigo-600 rounded-[1.2rem] md:rounded-[2rem] p-3 md:p-5 shadow-xl flex flex-col items-center gap-2">
+            <div id="full-equation-display" class="font-mono text-xl md:text-3xl font-black text-slate-800 tabular-nums text-center"></div>
+            <button onclick="newGame()" class="btn-3d bg-indigo-500 text-white px-4 py-1.5 rounded-lg font-bold text-[9px] md:text-[10px] hover:bg-indigo-600 shadow-md uppercase tracking-widest">
+                Gerar Nova Equação ↻
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. ÁREA DA BALANÇA (DINÂMICA) -->
+    <main class="balance-stage">
+        <!-- Mastro: Altura em VH para nunca passar do container -->
+        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center">
+            <div class="w-3 md:w-5 h-[28vh] md:h-[42vh] bg-gradient-to-b from-slate-200 to-slate-400 rounded-t-full border-x-2 border-slate-400 shadow-inner"></div>
+            <div class="w-28 md:w-44 h-3 md:h-4 bg-slate-400 rounded-full shadow-lg"></div>
+        </div>
+
+        <!-- Travessão -->
+        <div id="beam" class="relative w-full max-w-[280px] sm:max-w-md md:max-w-2xl h-1.5 md:h-3 bg-slate-800 rounded-full z-10" style="transform-origin: center center;">
+            <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 md:w-10 md:h-10 bg-indigo-600 rounded-full border-2 md:border-4 border-slate-800 shadow-xl flex items-center justify-center text-white font-black text-xs md:text-2xl z-20">
+                <span>=</span>
+            </div>
+
+            <!-- Prato Esquerdo -->
+            <div id="pan-l-anchor" class="absolute left-0 -top-1 flex flex-col items-center" style="width: 44%;">
+                <div id="float-left" class="equation-float"></div>
+                <div class="w-0.5 h-12 md:h-20 bg-slate-400"></div>
+                <div id="drop-left" class="pan-plate shadow-lg"></div>
+            </div>
+
+            <!-- Prato Direito -->
+            <div id="pan-r-anchor" class="absolute right-0 -top-1 flex flex-col items-center" style="width: 44%;">
+                <div id="float-right" class="equation-float"></div>
+                <div class="w-0.5 h-12 md:h-20 bg-slate-400"></div>
+                <div id="drop-right" class="pan-plate shadow-lg"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 4. PAINEL DE CONTROLE (RODAPÉ) -->
+    <footer class="w-full max-w-5xl mx-auto mt-2 shrink-0 z-30">
+        <div class="bg-white rounded-[1.5rem] md:rounded-[2.5rem] p-4 md:p-6 border-2 border-slate-200 shadow-2xl flex flex-col lg:flex-row gap-4 items-center">
+            
+            <div class="w-full flex-1 flex flex-col gap-2">
+                <label class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest text-center lg:text-left leading-none mb-1 italic">Qual o valor de x para equilibrar? (Ex: 2 ou 3/2)</label>
+                <div class="flex flex-col sm:flex-row gap-2 w-full">
+                    <input type="text" id="user-input" class="flex-1 bg-slate-50 border-2 border-slate-200 rounded-xl md:rounded-2xl px-4 py-3 md:py-4 text-xl md:text-2xl font-bold text-slate-700 focus:border-indigo-500 outline-none text-center shadow-inner" placeholder="x = ?">
+                    <button onclick="verify()" class="btn-3d bg-emerald-500 border-emerald-700 text-white px-8 md:px-10 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-base md:text-xl shadow-md uppercase">Conferir</button>
+                </div>
+                <div id="feedback" class="h-4 text-[10px] md:text-xs font-bold uppercase tracking-wider text-center lg:text-left mt-1"></div>
+            </div>
+
+            <div class="flex flex-row justify-center gap-3 p-3 md:p-4 bg-slate-50 rounded-xl md:rounded-2xl border-2 border-dashed border-slate-200 w-full lg:w-auto">
+                <div class="flex flex-col items-center min-w-[40px]"><div class="weight-block w-8 h-8 md:w-10 md:h-10 bg-indigo-500 text-[10px] italic">x</div><span class="text-[7px] font-bold mt-1 text-slate-400 uppercase tracking-tighter">X</span></div>
+                <div class="flex flex-col items-center min-w-[40px]"><div class="weight-block w-7 h-7 md:w-9 md:h-9 bg-amber-500 text-[9px]">1-5</div><span class="text-[7px] font-bold mt-1 text-slate-400 uppercase tracking-tighter">Unid.</span></div>
+                <div class="flex flex-col items-center min-w-[40px]"><div class="weight-block w-8 h-8 md:w-11 md:h-11 bg-amber-400 text-[8px] text-amber-900 border border-amber-500 text-center uppercase tracking-tighter">x/y</div><span class="text-[7px] font-bold mt-1 text-slate-400 uppercase tracking-tighter">Frac</span></div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        let currentLvl = 1;
+        let puzzle = { lx: 0, ln: 0, rx: 0, rn: 0, sol: 0, sol_str: "" };
+
+        function formatFracText(num) {
+            if (num === 0) return "0";
+            if (Math.abs(num % 1) < 0.01) return Math.round(num).toString();
+            for (let d = 2; d <= 9; d++) {
+                let n = num * d;
+                if (Math.abs(n - Math.round(n)) < 0.02) {
+                    return `<div class="frac-view"><span>${Math.round(n)}</span><div class="frac-bar"></div><span>${d}</span></div>`;
+                }
+            }
+            return num.toFixed(1);
+        }
+
+        function getFracString(num) {
+            if (num % 1 === 0) return num.toString();
+            for (let d = 2; d <= 12; d++) {
+                let n = num * d;
+                if (Math.abs(n - Math.round(n)) < 0.02) return Math.round(n) + "/" + d;
+            }
+            return num.toFixed(1);
+        }
+
+        function setLevel(lvl) {
+            currentLvl = lvl;
+            document.querySelectorAll('header button').forEach(b => b.classList.remove('level-active'));
+            document.getElementById(`btn-${lvl}`).classList.add('level-active');
+            newGame();
+        }
+
+        function createBlock(type, label, isFrac = false) {
+            const div = document.createElement('div');
+            const isX = type === 'x';
+            let size = isX ? "w-7 h-7 md:w-10 md:h-10 text-[10px]" : "w-6 h-6 md:w-8 md:h-8 text-[9px]";
+            let color = isX ? "bg-indigo-500" : "bg-amber-500";
+            if (isFrac) {
+                size = "w-10 h-10 md:w-14 md:h-14 text-[9px]";
+                color = "bg-amber-400 text-amber-900 border border-amber-500";
+            }
+            div.className = `weight-block ${size} ${color} x-target-${isX}`;
+            div.innerText = label;
+            return div;
+        }
+
+        function newGame() {
+            document.getElementById('feedback').innerText = '';
+            document.getElementById('user-input').value = '';
+            document.getElementById('drop-left').innerHTML = '';
+            document.getElementById('drop-right').innerHTML = '';
+
+            let lx=0, rx=0, ln=0, rn=0, sol=0;
+            if (currentLvl === 1) {
+                sol = Math.floor(Math.random() * 8) + 2;
+                lx = Math.floor(Math.random() * 2) + 1;
+                ln = Math.floor(Math.random() * 6);
+                rn = (lx * sol) + ln;
+            } else if (currentLvl === 2) {
+                sol = Math.floor(Math.random() * 6) + 2;
+                lx = Math.floor(Math.random() * 3) + 2;
+                rx = Math.floor(Math.random() * (lx - 1)) + 1;
+                ln = Math.floor(Math.random() * 6);
+                rn = (lx * sol + ln) - (rx * sol);
+            } else {
+                const d = [2, 3, 4, 5][Math.floor(Math.random() * 4)];
+                sol = (Math.floor(Math.random() * 10) + 1) / d;
+                lx = Math.floor(Math.random() * 2) + 2;
+                rx = Math.floor(Math.random() * (lx - 1)) + 1;
+                ln = Math.floor(Math.random() * 4) + 1;
+                rn = (lx * sol + ln) - (rx * sol);
+            }
+
+            puzzle = { lx, ln, rx, rn, sol, sol_str: getFracString(sol) };
+
+            const formatX = (c) => c === 0 ? "" : (c === 1 ? "x" : c + "x");
+            const formatSide = (x, n) => {
+                let res = formatX(x);
+                if (n > 0) res += (x > 0 ? " + " : "") + formatFracText(n);
+                return res || "0";
+            };
+
+            const sL = formatSide(lx, ln), sR = formatSide(rx, rn);
+            document.getElementById('full-equation-display').innerHTML = `${sL} = ${sR}`;
+            document.getElementById('float-left').innerHTML = sL;
+            document.getElementById('float-right').innerHTML = sR;
+
+            const populate = (container, xCount, nVal) => {
+                for(let i=0; i<xCount; i++) container.appendChild(createBlock('x', 'x'));
+                if (nVal > 0) {
+                    if (nVal % 1 === 0) {
+                        let rem = nVal;
+                        [5, 3, 2, 1].forEach(w => { while(rem >= w) { container.appendChild(createBlock('n', w)); rem -= w; }});
+                    } else { container.appendChild(createBlock('n', getFracString(nVal), true)); }
+                }
+            };
+            populate(document.getElementById('drop-left'), lx, ln);
+            populate(document.getElementById('drop-right'), rx, rn);
+            
+            // Lógica Anti-Equilíbrio: Inicia com peso X = -1 para garantir desequilíbrio inicial
+            updatePhysics(-1); 
+        }
+
+        function updatePhysics(val) {
+            const wL = (puzzle.lx * val) + puzzle.ln;
+            const wR = (puzzle.rx * val) + puzzle.rn;
+            const diff = wR - wL;
+            const angle = Math.min(Math.max(diff * 2.5, -9), 9); 
+            gsap.to("#beam", { rotation: angle, duration: 1.5, ease: "elastic.out(1, 0.4)" });
+            gsap.to("#pan-l-anchor, #pan-r-anchor", { rotation: -angle, duration: 1.5, ease: "elastic.out(1, 0.4)" });
+        }
+
+        function verify() {
+            let inputStr = document.getElementById('user-input').value.trim().replace(',', '.');
+            let val;
+            if (inputStr.includes('/')) {
+                let p = inputStr.split('/');
+                val = parseFloat(p[0]) / parseFloat(p[1]);
+            } else { val = parseFloat(inputStr); }
+
+            const fb = document.getElementById('feedback');
+            if (isNaN(val)) return;
+
+            if (Math.abs(val - puzzle.sol) < 0.01) {
+                fb.innerText = "⭐ EXCELENTE! EQUILIBRADO.";
+                fb.className = "text-emerald-500 font-bold h-4 uppercase text-[10px]";
+                document.querySelectorAll('.x-target-true').forEach(el => {
+                    el.classList.remove('bg-indigo-500');
+                    el.classList.add('bg-emerald-500');
+                    el.innerText = puzzle.sol_str;
+                });
+                updatePhysics(val);
+            } else {
+                fb.innerText = val > puzzle.sol ? "❌ MUITO PESADO NO LADO X" : "❌ MUITO LEVE NO LADO X";
+                fb.className = "text-amber-500 font-bold h-4 uppercase text-[10px]";
+                updatePhysics(val);
+            }
+        }
+
+        window.onload = () => setLevel(1);
+    </script>
+</body>
+</html>
